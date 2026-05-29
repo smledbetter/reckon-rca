@@ -151,15 +151,20 @@ Bring your own parser: free-form LLM prose has to be reduced to a `Verdict` befo
 ## Quick start
 
 ```bash
-# Install (uv recommended; pip works)
+# Requires Python 3.13+ (uses datetime.UTC and 3.13-only typing features).
+# uv is the recommended installer because the build backend is uv_build;
+# plain pip can resolve uv_build from PyPI but is less tested.
+
+uv venv --python python3.13
 uv pip install -e ".[dev,demo]"
 
-# Verify the build
-pytest -q
+# Verify the build (~13s)
+.venv/bin/pytest -q
 # → 45 passed in ~13s
 
-# Run the NYC Yellow Taxi demo (March 2020 trip drop)
-python -m demos.nyc_taxi.scenarios gate1
+# Run the NYC Yellow Taxi demo (downloads ~45MB of TLC parquet on first run)
+.venv/bin/python -m demos.nyc_taxi.scenarios gate1
+# → [gate1] PASS — Manhattan dominance + airport signal both in top-3
 ```
 
 ## Repository layout
