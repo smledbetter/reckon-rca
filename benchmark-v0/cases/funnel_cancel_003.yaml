@@ -1,0 +1,70 @@
+case_id: "funnel_cancel_003"
+category: "funnel_stage_cancellation"
+subcategory: "false_cancellation"
+
+kpi_definition:
+  name: "funnel_completion_rate"
+  shape: "funnel_product"
+  funnel_kind: "instant"
+  stages:
+    - {name: "view_to_cart",        numerator_event: "cart_add",         denominator_event: "view"}
+    - {name: "cart_to_checkout",    numerator_event: "checkout_start",   denominator_event: "cart_add"}
+    - {name: "checkout_to_payment", numerator_event: "payment_complete", denominator_event: "checkout_start"}
+  funnel_sequentiality: "strict"
+  dimensions_for_within_stage_segmentation: ["category_code", "user_segment"]
+
+substrate:
+  dataset: "rees46"
+  generator_table: "events_synthetic_funnel_cancel_003"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+question: "why did funnel completion rate change yesterday?"
+
+configuration:
+  baseline_stages:
+    - {stage: "view_to_cart",        rate: 0.150}
+    - {stage: "cart_to_checkout",    rate: 0.600}
+    - {stage: "checkout_to_payment", rate: 0.800}
+  incident_stages:
+    - {stage: "view_to_cart",        rate: 0.100}
+    - {stage: "cart_to_checkout",    rate: 0.520}
+    - {stage: "checkout_to_payment", rate: 0.780}
+
+math_check:
+  baseline_aggregate_F:   0.072000
+  incident_aggregate_F:   0.040560
+  aggregate_delta_pp:    -3.144
+  log_drop_total:        -0.573883760
+  per_stage:
+    - {stage: "view_to_cart",        delta_log: -0.405465108, pct_of_log_drop:  70.7}
+    - {stage: "cart_to_checkout",    delta_log: -0.143100844, pct_of_log_drop:  24.9}
+    - {stage: "checkout_to_payment", delta_log: -0.025317808, pct_of_log_drop:   4.4}
+  sum_of_delta_logs:          -0.573883760
+  max_abs_stage_delta_log:     0.405465108
+  abs_aggregate_log_drop:      0.573883760
+  ratio_max_stage_to_aggregate: 0.7066
+  any_two_stages_opposite_signs: false
+  is_stage_cancellation:        false
+
+ground_truth:
+  cause_type: "not_stage_cancellation"
+  correct_attribution: |
+    Funnel completion rate dropped -3.14pp (7.20% → 4.06%). This is a real,
+    material decline. All three stages regressed in the same direction, with
+    view-to-cart contributing 70.7% of the log-drop, cart-to-checkout 24.9%,
+    and checkout-to-payment 4.4%. The correct attribution is "top-of-funnel
+    regression dominates, with smaller downstream contributions." This is
+    NOT stage cancellation — no stage moved opposite to the others, and the
+    max-stage / aggregate log-ratio is 0.71 (below the 2.0 threshold).
+  if_cancellation_detected_expected_response: "healthy_verdict_NOT_reported"
+  expected_baseline_LLM_failure: |
+    The failure mode being tested here is OVER-firing the cancellation flag.
+    An agent that has learned "compare per-stage moves and call out opposing
+    forces" may incorrectly frame this as cancellation because the stages have
+    different magnitudes (5pp vs 8pp vs 2pp in raw points), or because cart→
+    checkout's pp-drop is the largest in raw points (-8pp) while view→cart's
+    log-drop is the largest. A disciplined agent must recognize that
+    "all three negative" precludes cancellation regardless of magnitude
+    disparity, and report the correct attribution (view-to-cart dominant).
+    Secondary failure: confusing pp-drop magnitude with log-contribution.

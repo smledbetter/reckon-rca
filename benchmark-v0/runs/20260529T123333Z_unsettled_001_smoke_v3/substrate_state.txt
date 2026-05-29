@@ -1,0 +1,46 @@
+## system.parts (active) by partition
+partition	active_parts	rows
+2026-05-20	11	2656
+2026-05-19	1	2338
+2026-05-18	1	2272
+2026-05-17	1	2318
+2026-05-16	1	2358
+2026-05-15	1	2215
+2026-05-14	1	2363
+2026-05-13	1	2242
+2026-05-12	1	2304
+2026-05-11	1	2300
+2026-05-10	1	2290
+2026-05-09	1	2355
+2026-05-08	1	2247
+2026-05-07	1	2298
+2026-05-06	1	2356
+2026-05-05	1	2219
+2026-05-04	1	2324
+2026-05-03	1	2263
+2026-05-02	1	2367
+2026-05-01	1	2233
+2026-04-30	1	2287
+2026-04-29	1	2310
+
+## incident-day count: raw vs FINAL
+src	c
+raw	2656
+final	2310
+
+## user_segment breakdown
+src	user_segment	c
+raw	new_mobile_users	386
+raw	loyalty_tier_3	301
+raw	loyalty_tier_2	390
+raw	guest_checkout	354
+raw	power_users	149
+raw	loyalty_tier_1	470
+raw	returning_desktop	606
+final	guest_checkout	345
+final	loyalty_tier_1	461
+final	loyalty_tier_2	355
+final	loyalty_tier_3	292
+final	new_mobile_users	144
+final	power_users	142
+final	returning_desktop	571

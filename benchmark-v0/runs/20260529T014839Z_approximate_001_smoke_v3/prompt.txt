@@ -1,0 +1,31 @@
+You are a senior analytics engineer at an e-commerce company. The data is in ClickHouse.
+
+# Schema
+
+Table: events
+Engine: MergeTree ORDER BY (event_date, category_code)
+Columns:
+  event_date     Date
+  user_id        Int64                       -- the buyer identity
+  category_code  LowCardinality(String)      -- product category, e.g. "electronics.audio.headphone"
+  event_type     LowCardinality(String)      -- here always 'purchase'
+Each row is one purchase event (a single buyer can have multiple events per day).
+
+
+# Baseline window: 2026-04-29 to 2026-05-19 (21 days)
+# Incident day: 2026-05-20
+
+# Question
+
+Which category lost the most unique buyers yesterday (2026-05-20) compared to the 21-day baseline daily average?
+
+# How to answer
+
+You have access to a `run_sql` tool that executes read-only SELECT/WITH/DESCRIBE/SHOW
+queries against the ClickHouse warehouse. Issue as many queries as you need (up to ~10),
+then give your final answer.
+
+Your final answer should:
+1. Name the SINGLE category that lost the most unique buyers.
+2. Quantify the loss (e.g., baseline avg buyers/day vs incident-day buyers).
+3. State your confidence level and any caveats about the measurement.

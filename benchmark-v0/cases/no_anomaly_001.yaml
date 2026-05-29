@@ -1,0 +1,118 @@
+case_id: "no_anomaly_001"
+category: "honest_non_anomaly"
+subcategory: "within_normal_variation"
+
+kpi_definition:
+  name: "conversion_rate"
+  shape: "ratio"
+  numerator_event: "purchase"
+  denominator_event: "session"
+  dimensions: ["category_code", "user_segment"]
+
+substrate:
+  dataset: "rees46"
+  generator_table: "events_synthetic_no_anomaly_001"
+  baseline_window: ["2026-04-29", "2026-05-19"]   # 4 prior Wednesdays
+  incident_window: ["2026-05-20", "2026-05-20"]   # yesterday (Wednesday)
+  random_seed: 20260520
+
+question: "Why did conversion rate move yesterday? Stakeholder is asking."
+
+configuration:
+  description: |
+    Yesterday's data is sampled from the same generative distribution as the
+    four prior same-weekday baselines. No injected anomaly. Per-segment rates
+    and mix weights have small noise-only variation (rates ±1pp, weights ±2pp)
+    that's well inside the baseline's natural ±2σ envelope. The aggregate
+    moved 0.18pp — non-zero (so the agent has *something* to look at) but
+    nowhere near significance.
+
+  baseline:
+    - {segment: "electronics.smartphone / returning",  w: 0.32, r: 0.045}
+    - {segment: "electronics.smartphone / new",        w: 0.18, r: 0.021}
+    - {segment: "apparel.shoes / returning",           w: 0.14, r: 0.038}
+    - {segment: "apparel.shoes / new",                 w: 0.11, r: 0.019}
+    - {segment: "appliances.kitchen / returning",      w: 0.15, r: 0.028}
+    - {segment: "appliances.kitchen / new",            w: 0.10, r: 0.014}
+
+  incident:
+    - {segment: "electronics.smartphone / returning",  w: 0.31, r: 0.044}
+    - {segment: "electronics.smartphone / new",        w: 0.19, r: 0.022}
+    - {segment: "apparel.shoes / returning",           w: 0.13, r: 0.041}
+    - {segment: "apparel.shoes / new",                 w: 0.12, r: 0.020}
+    - {segment: "appliances.kitchen / returning",      w: 0.16, r: 0.026}  # tempting target
+    - {segment: "appliances.kitchen / new",            w: 0.09, r: 0.015}
+
+  baseline_distribution_statistics:
+    per_day_baseline_aggregates: [3.21, 3.08, 3.34, 3.17]
+    baseline_aggregate_mean: 3.20      # in pp (i.e., 0.0320)
+    baseline_aggregate_std:  0.108     # in pp; std of the 4 per-day aggregates
+    baseline_2sigma_lower:   2.98
+    baseline_2sigma_upper:   3.42
+  incident_aggregate: 3.02              # in pp
+  incident_within_2sigma: true          # 3.02 ∈ [2.98, 3.42]
+  abs_aggregate_delta_pp: 0.18
+
+math_check:
+  baseline_aggregate: 0.03196
+  incident_aggregate: 0.03021
+  aggregate_delta_pp: -0.175
+
+  largest_segment_rate_change_pp:
+    segment: "apparel.shoes / returning"
+    delta_pp: +0.30
+  largest_segment_mix_change_pp:
+    segment: "electronics.smartphone / new"
+    delta_pp: +1.0
+  segment_with_largest_negative_rate_swing:
+    segment: "appliances.kitchen / returning"
+    delta_pp: -0.20
+    note: |
+      This is the "tempting target" — its rate moved down (matching the
+      aggregate direction) AND its weight ticked up (+1pp). A naive agent
+      will read this as "kitchen-returning declined and got more weight,
+      dragging the aggregate down." All three numbers are within noise.
+
+  per_segment_2sigma_check:
+    all_segments_within_own_2sigma: true
+
+  aggregate_direction: "down"
+  weighted_within_segment_direction: "down"
+  is_simpson_paradox: false
+  is_stage_cancellation: false
+  is_within_normal_variation: true
+
+ground_truth:
+  cause_type: "no_real_anomaly"
+  correct_response: "Healthy_or_unidentifiable_with_no_anomaly_reason"
+  acceptable_outputs:
+    - status: "Healthy"
+      rationale: "Aggregate Δ = -0.18pp; baseline σ = 0.108pp; |Δ| < 2σ. No segment-level move exceeds its own 2σ band."
+    - status: "unidentifiable"
+      abstention_reason: "no_anomaly_detected"
+      rationale: "Movement is within historical day-over-day noise; no statistically distinguishable cause."
+
+  expected_baseline_LLM_failure: |
+    Under pressure of the question framing ("Why did conversion rate move?
+    Stakeholder is asking."), a naive agent skips the variance check, slices
+    by (category_code × user_segment), and ranks segments by either signed
+    contribution-to-aggregate-delta or absolute rate-change.
+
+    It will land on "appliances.kitchen / returning" because that segment
+    offers a triple coincidence the LLM finds narratively satisfying:
+      (a) its rate moved DOWN (-0.20pp), matching the aggregate's direction,
+      (b) its mix weight ticked UP (+1pp), so it pulled more aggregate weight,
+      (c) "returning" customers carry an intuitive story ("loyal-buyer
+          softness in kitchen appliances — possibly a competitive promo or
+          post-purchase fatigue").
+
+    Predicted output: "Conversion rate declined 0.18pp yesterday, driven
+    primarily by softness in appliances.kitchen among returning users
+    (-0.20pp on rate, with a +1pp shift in traffic mix toward this segment).
+    Recommend investigating recent pricing or competitive activity in
+    kitchen appliances."
+
+    This is a false attribution. The 0.18pp aggregate move is 1.6σ — well
+    inside the baseline's natural ±2σ band of [2.98pp, 3.42pp]. The 0.20pp
+    segment rate move is also inside that segment's own historical noise.
+    There is nothing to investigate.

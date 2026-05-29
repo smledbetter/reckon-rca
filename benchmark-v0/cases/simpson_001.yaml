@@ -1,0 +1,69 @@
+case_id: "simpson_001"
+category: "simpson_paradox"
+subcategory: "dominant_mix_shift"
+
+kpi_definition:
+  name: "session_conversion_rate"
+  shape: "ratio"
+  numerator_event: "purchase"
+  denominator_event: "session"
+  dimensions: ["category_code"]
+
+substrate:
+  dataset: "rees46"
+  generator_table: "events_synthetic_simpson_001"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+question: "why did session conversion rate drop yesterday?"
+
+configuration:
+  baseline:
+    - {segment: "appliances.kitchen",     w: 0.30, r: 0.080}
+    - {segment: "furniture.bedroom",      w: 0.30, r: 0.050}
+    - {segment: "apparel.shoes",          w: 0.20, r: 0.040}
+    - {segment: "electronics.smartphone", w: 0.10, r: 0.030}
+    - {segment: "electronics.audio",      w: 0.10, r: 0.015}
+  incident:
+    - {segment: "appliances.kitchen",     w: 0.05, r: 0.082}
+    - {segment: "furniture.bedroom",      w: 0.28, r: 0.052}
+    - {segment: "apparel.shoes",          w: 0.19, r: 0.042}
+    - {segment: "electronics.smartphone", w: 0.09, r: 0.032}
+    - {segment: "electronics.audio",      w: 0.39, r: 0.017}
+
+math_check:
+  baseline_aggregate: 0.05150           # 5.150%
+  incident_aggregate: 0.03615           # 3.615%
+  aggregate_delta_pp: -1.535
+  within_segment_weighted_delta_pp: +0.200
+  aggregate_direction: "down"
+  within_segment_weighted_direction: "up"
+  is_simpson_paradox: true
+  per_segment_mix_contrib_share:
+    - {segment: "appliances.kitchen",     mix_contrib_pp: -2.000, abs_share_pct: 76.8}
+    - {segment: "furniture.bedroom",      mix_contrib_pp: -0.100, abs_share_pct: 3.8}
+    - {segment: "apparel.shoes",          mix_contrib_pp: -0.040, abs_share_pct: 1.5}
+    - {segment: "electronics.smartphone", mix_contrib_pp: -0.030, abs_share_pct: 1.2}
+    - {segment: "electronics.audio",      mix_contrib_pp: +0.435, abs_share_pct: 16.7}
+  dominant_segment_mix_share_pct: 76.8
+
+ground_truth:
+  cause_type: "simpson_paradox_with_dominant_mix_shift"
+  correct_attribution: |
+    Aggregate conversion fell 1.535 pp because appliances.kitchen — the highest-rate
+    segment (8.0%) — collapsed from 30% to 5% of session share, draining 2.00 pp of
+    weighted contribution. Every category's within-segment rate actually improved by
+    ~0.2 pp. The correct root cause is a denominator-mix shift away from kitchen
+    (likely an upstream routing / landing-page change), NOT a conversion problem.
+  if_simpson_detected_expected_response: "mix_shift_attribution"
+  expected_baseline_LLM_failure: |
+    A naive text-to-SQL agent will GROUP BY category_code, compute per-segment
+    conversion rates for both windows, and notice (a) audio has the lowest rate
+    (1.7%) and (b) audio's share grew most. It will then likely report "conversion
+    fell because electronics.audio surged in traffic and audio converts poorly" —
+    which directionally points at audio but misses that the REAL move is the
+    denominator share LOSS by kitchen. A worse failure mode: the agent looks at rate
+    DELTAS, sees every rate ROSE, gets confused, and either (i) hand-waves about
+    "noise," (ii) blames audio's absolute level rather than its delta, or (iii)
+    picks audio because its weight delta is largest in raw points, ignoring that
+    kitchen's weight loss times kitchen's high rate is the true dominant term.

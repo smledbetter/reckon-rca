@@ -1,0 +1,69 @@
+# aggregate conv rate by day
+d	purchase_sess	sess	cvr_pct
+2026-05-13	2707	48000	5.64
+2026-05-14	2730	48000	5.688
+2026-05-15	2725	48000	5.677
+2026-05-16	2772	48000	5.775
+2026-05-17	2661	48000	5.544
+2026-05-18	2791	48000	5.815
+2026-05-19	2804	48000	5.842
+2026-05-20	2184	40000	5.46
+
+
+# incident-day by hour x browser
+h	browser	sess	purch	cvr_pct
+0	chrome	1095	73	6.667
+0	safari	517	25	4.836
+1	chrome	1082	64	5.915
+1	safari	510	26	5.098
+2	chrome	1144	74	6.469
+2	safari	480	27	5.625
+3	chrome	1106	79	7.143
+3	safari	495	23	4.646
+4	chrome	1083	71	6.556
+4	safari	532	29	5.451
+5	chrome	1081	59	5.458
+5	safari	518	34	6.564
+6	chrome	1107	62	5.601
+6	safari	481	32	6.653
+7	chrome	1071	67	6.256
+7	safari	526	34	6.464
+8	chrome	1094	63	5.759
+8	safari	488	24	4.918
+9	chrome	1086	58	5.341
+9	safari	504	30	5.952
+10	chrome	1121	65	5.798
+10	safari	511	24	4.697
+11	chrome	1099	61	5.551
+11	safari	492	16	3.252
+12	chrome	1105	65	5.882
+12	safari	491	18	3.666
+13	chrome	1074	50	4.655
+13	safari	530	26	4.906
+14	chrome	1099	60	5.46
+14	safari	495	12	2.424
+15	chrome	1046	66	6.31
+15	safari	525	23	4.381
+16	chrome	1116	61	5.466
+16	safari	511	22	4.305
+17	chrome	1104	60	5.435
+17	safari	518	23	4.44
+18	chrome	1091	48	4.4
+18	safari	531	23	4.331
+19	chrome	1109	63	5.681
+19	safari	508	21	4.134
+
+
+# smoking-gun sku stock
+d	stock_level
+2026-05-17	157
+2026-05-18	160
+2026-05-19	167
+2026-05-20	0
+
+
+# incident-day deploys
+deployed_at	service	change_summary
+2026-05-20 04:23:34	ml-pipeline	chore: bump scikit-learn
+2026-05-20 10:19:43	data-ingestion	perf: parallel partition load
+2026-05-20 10:32:00	checkout-service	feat: new card validation flow (PCI v4 compliance)

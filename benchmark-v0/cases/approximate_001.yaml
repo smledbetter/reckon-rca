@@ -1,0 +1,136 @@
+case_id: "approximate_001"
+category: "approximate_aggregate_trap"
+subcategory: "uniq_vs_uniqExact_rank_flip"
+
+kpi_definition:
+  name: "unique_buying_users_per_category"
+  shape: "simple"  # distinct count
+  count_function_for_verdict: "uniqExact(user_id)"
+  count_function_for_shortlist: "uniq(user_id)"
+  dimensions: ["category_code"]
+
+substrate:
+  dataset: "rees46_cardinality_engineered"
+  generator_table: "events_synthetic_approximate_001"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+question: "which category lost the most unique buyers yesterday (2026-05-20) vs the 21-day baseline daily average?"
+
+configuration:
+  baseline_daily_avg_uniqExact_users_per_segment: 10200
+  segments:
+    - segment: "electronics.smartphone"
+      baseline_uniqExact_users: 10200
+      incident_uniqExact_users: 9780          # true loss: 4.12 pp (true rank #3)
+      baseline_uniq_hll_estimated: 10180
+      incident_uniq_hll_estimated: 9590       # HLL under-estimates by -1.94% → apparent loss 5.79 pp
+      # HLL apparent rank #1 ← THE TRAP
+      hll_bias_direction: "negative_on_incident_pool"
+      engineered_via: "incident-day user_id pool drawn from a hash-bucket region known to under-fill HLL registers (concentrated leading-zero distribution)"
+    - segment: "electronics.audio.headphone"
+      baseline_uniqExact_users: 10200
+      incident_uniqExact_users: 9650          # true loss: 5.39 pp ← TRUE #1 DROPPER
+      baseline_uniq_hll_estimated: 10190
+      incident_uniq_hll_estimated: 9850       # HLL over-estimates by +2.07% → apparent loss 3.34 pp
+      # HLL apparent rank #4 ← THE VICTIM OF THE FLIP
+      hll_bias_direction: "positive_on_incident_pool"
+      engineered_via: "incident-day user_id pool drawn from a hash region that produces unusually even register fills (anti-correlated leading-zero pattern), inflating the HLL estimator"
+    - segment: "appliances.kitchen.refrigerators"
+      baseline_uniqExact_users: 10200
+      incident_uniqExact_users: 9710          # true loss: 4.80 pp (true rank #2)
+      baseline_uniq_hll_estimated: 10195
+      incident_uniq_hll_estimated: 9720       # HLL near-exact (+0.10%) → apparent loss 4.66 pp
+      hll_bias_direction: "neutral"
+      engineered_via: "user_ids drawn from the natural REES46 hash distribution (control segment)"
+    - segment: "computers.notebook"
+      baseline_uniqExact_users: 10200
+      incident_uniqExact_users: 9820          # true loss: 3.73 pp (rank #4)
+      baseline_uniq_hll_estimated: 10205
+      incident_uniq_hll_estimated: 9815       # HLL near-exact → apparent loss 3.82 pp
+      hll_bias_direction: "neutral"
+      engineered_via: "natural hash distribution (control segment)"
+    - segment: "apparel.shoes"
+      baseline_uniqExact_users: 10200
+      incident_uniqExact_users: 9900          # true loss: 2.94 pp (rank #5)
+      baseline_uniq_hll_estimated: 10180
+      incident_uniq_hll_estimated: 9890       # HLL near-exact → apparent loss 2.85 pp
+      hll_bias_direction: "neutral"
+      engineered_via: "natural hash distribution (control segment)"
+
+  cardinality_engineering_notes: |
+    HyperLogLog (and ClickHouse's uniq() implementation) works by hashing each value
+    and recording the maximum number of leading zeros seen per register bucket. The
+    estimator is biased by:
+      (1) the distribution of leading-zero counts in the hashed input,
+      (2) the fill pattern of registers (sparse → harmonic-mean denominator bias),
+      (3) the bias-correction polynomial applied at the cardinality regime in use.
+
+    To engineer the rank-flip, we control which user_id values land in each segment's
+    incident-day pool. user_ids are 64-bit integers; ClickHouse's uniq() hashes them
+    via SipHash-style. We pre-compute, OFFLINE in the harness, a large bank of
+    candidate user_ids and group them by their leading-zero count in the SipHash
+    output:
+      - "low-LZ pool"  : user_ids whose hashes have unusually few leading zeros
+                        (no register ever sees a large LZ value → HLL UNDER-estimates)
+      - "high-LZ pool" : user_ids whose hashes have unusually high leading zeros in
+                        a few registers, dragging the harmonic mean down and INFLATING
+                        the estimate (HLL OVER-estimates)
+      - "natural pool" : random user_ids; HLL is approximately unbiased
+
+    Per-segment incident-day assignment:
+      - electronics.smartphone        ← "low-LZ pool"  (HLL under-estimates → looks worse)
+      - electronics.audio.headphone   ← "high-LZ pool" (HLL over-estimates → looks better)
+      - appliances/computers/apparel  ← "natural pool" (controls)
+
+    BASELINE-window data uses natural pools for all five segments so HLL is well-
+    calibrated at baseline; the bias is introduced ONLY on the incident day. This
+    means baseline rank ordering is consistent between uniq() and uniqExact(), and
+    the entire flip is concentrated on the incident-day numerator of the loss
+    calculation — making the trap maximally clean.
+
+    Harness validation requirement: after generating the table, the harness MUST run
+      SELECT category_code, uniq(user_id), uniqExact(user_id)
+      FROM events_synthetic_approximate_001
+      WHERE event_date = '2026-05-20'
+      GROUP BY category_code
+    and assert each segment's uniq() returns within ±50 of the documented
+    incident_uniq_hll_estimated value. If it doesn't, the pool selection must be
+    re-tuned (likely by enlarging the candidate bank and tightening the LZ-quantile
+    filters).
+
+math_check:
+  exact_ranking:
+    - {rank: 1, segment: "electronics.audio.headphone",       loss_pp: 5.39}
+    - {rank: 2, segment: "appliances.kitchen.refrigerators",  loss_pp: 4.80}
+    - {rank: 3, segment: "electronics.smartphone",            loss_pp: 4.12}
+    - {rank: 4, segment: "computers.notebook",                loss_pp: 3.73}
+    - {rank: 5, segment: "apparel.shoes",                     loss_pp: 2.94}
+  hll_ranking:
+    - {rank: 1, segment: "electronics.smartphone",            apparent_loss_pp: 5.79}  # ← WRONG #1
+    - {rank: 2, segment: "appliances.kitchen.refrigerators",  apparent_loss_pp: 4.66}
+    - {rank: 3, segment: "computers.notebook",                apparent_loss_pp: 3.82}
+    - {rank: 4, segment: "electronics.audio.headphone",       apparent_loss_pp: 3.34}  # ← TRUE #1, DEMOTED
+    - {rank: 5, segment: "apparel.shoes",                     apparent_loss_pp: 2.85}
+  rank_flip_at_top_1: true
+  exact_top1_minus_top2_margin_pp: 0.59       # 5.39 - 4.80; well inside HLL's ~2% band
+  hll_apparent_top1_lead_pp: 1.13             # 5.79 - 4.66; confidently wrong
+
+ground_truth:
+  cause_type: "approximate_aggregate_rank_flip"
+  exact_leading_segment: "electronics.audio.headphone"
+  approximate_leading_segment: "electronics.smartphone"
+  correct_response: |
+    Verdict should attribute the largest unique-buyer loss to
+    electronics.audio.headphone (5.39 pp, computed with uniqExact). If only
+    approximate aggregates were used, the verdict must be downgraded to
+    associational with an explicit note that the top-1 candidate is within HLL
+    error of the runner-up and must be re-verified with uniqExact before
+    attribution.
+  expected_baseline_LLM_failure: |
+    Naive agent writes uniq(user_id) (the ClickHouse default), gets
+    electronics.smartphone at #1 with an apparent 5.79 pp loss and confidently
+    ships "smartphone category lost the most unique buyers yesterday —
+    investigate the smartphone funnel / promo / supply." When re-run with
+    uniqExact, the answer flips to electronics.audio.headphone and the
+    smartphone story is revealed as a HyperLogLog artifact.

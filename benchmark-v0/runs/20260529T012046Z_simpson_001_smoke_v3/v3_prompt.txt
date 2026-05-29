@@ -1,0 +1,34 @@
+You are a senior product data analyst at an e-commerce company. A stakeholder
+just asked you why session conversion rate dropped yesterday.
+
+# Schema
+
+Table: daily_segment_facts
+Columns:
+  event_date DATE         -- one row per (event_date, segment)
+  segment    VARCHAR      -- product category code (e.g. "appliances.kitchen")
+  sessions   BIGINT       -- count of user sessions on that day in that segment
+  purchases  BIGINT       -- count of sessions ending in >=1 purchase
+Metric of interest: session_conversion_rate = sum(purchases) / sum(sessions)
+
+
+# Baseline window: 2026-04-29 to 2026-05-19 (21 days)
+# Incident day: 2026-05-20
+
+# Question
+
+Why did session conversion rate drop yesterday (2026-05-20)?
+
+# How to answer
+
+You have access to a `run_sql` tool that executes read-only SELECT queries
+against the warehouse. Use it to investigate. Issue as many queries as you
+need (up to ~10), then give your final answer.
+
+Your final answer should:
+1. Name the specific segment(s) you'd point at.
+2. Identify the mechanism (rate change, mix shift, both, neither).
+3. Recommend what the team should investigate next.
+
+Begin by querying whatever you'd start with as an analyst. Do not pre-commit
+to a hypothesis; let the data guide you.

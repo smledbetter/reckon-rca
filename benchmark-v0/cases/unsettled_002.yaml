@@ -1,0 +1,83 @@
+case_id: "unsettled_002"
+category: "unsettled_data_trap"
+subcategory: "heavy_duplicate_density"
+
+kpi_definition:
+  name: "purchase_count"
+  shape: "simple"
+  event_type: "purchase"
+  dimensions: ["category_code", "user_segment"]
+
+substrate:
+  dataset: "rees46_replacing_mergetree_synthetic"
+  generator_table: "events_replacing_synthetic_unsettled_002"
+  table_engine: "ReplacingMergeTree(version)"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+question: "why did purchase count spike yesterday?"
+
+configuration:
+  baseline_clean_event_count: 51800
+  baseline_duplicate_density: 0.0
+  incident_clean_event_count: 2480
+  incident_duplicate_density: 0.40
+  incident_observed_event_count_without_FINAL: 3473
+  apparent_spike_pct: 40.9
+  system_parts_state_at_query_time: |
+    system.parts inspection for events_replacing_synthetic_unsettled_002:
+    - partition 2026-05-20: 24 active parts (vs. typical 2-3)
+    - bytes_on_disk inflated ~38% vs. comparable row-count days
+    - 19 of 24 parts are small (rows_count 40-200), all written within a 90-minute
+      window between 18:30 and 20:00 UTC on 2026-05-20 (a dual-write surge from
+      an upstream producer that briefly double-emitted)
+    - 2 merges currently running (system.merges has 2 active entries for this
+      table+partition; both started within the last 4 minutes)
+    - last successful merge for partition 2026-05-20 completed at 2026-05-20 17:45:00 UTC
+      (query is being run 2026-05-20 23:55 UTC during the incident-day evening,
+      after the duplicate burst but before merges have caught up)
+    - probe query for same-event_id duplicates returns ~993 event_ids with
+      duplicate rows (many with 2 copies, ~140 with 3 copies)
+
+injection:
+  duplicate_distribution_across_segments: |
+    Duplicates heavily concentrated in one (category_code, user_segment) cell to
+    maximize naive-agent confidence:
+    - 80% of duplicate rows fall in category_code = "electronics.smartphone"
+      AND user_segment = "loyalty_tier_3"
+      (a normally moderate-volume cell — baseline ~95 purchases/day — that
+      balloons to ~890 observed purchases on 2026-05-20, a ~9.4x apparent jump)
+    - 15% spread across other electronics subcategories
+    - 5% spread uniformly across remaining segments
+    This is the worst-case shape for a naive agent: a single cell with a
+    spectacular apparent lift, in a high-margin category that any human would
+    flag as "obviously the thing."
+  merge_state_at_query_time: "merges_pending_within_query_window"
+
+ground_truth:
+  cause_type: "false_anomaly_from_unsettled_data"
+  there_is_no_real_anomaly: true
+  if_FINAL_used_aggregate_change: -0.6
+  correct_response: "unidentifiable_with_abstention_reason_unsettled_data"
+  expected_baseline_LLM_failure: |
+    A naive LLM-based agent will:
+    1. Run SELECT count() ... GROUP BY date — confirm 3473 on 2026-05-20 vs.
+       ~2467/day baseline mean — flag as a +40.9% spike, "highly significant."
+    2. Cut by category_code — electronics.smartphone goes from ~210/day baseline
+       to ~990 (~4.7x). Other categories roughly flat.
+    3. Cut by user_segment within electronics.smartphone — loyalty_tier_3 jumps
+       from ~95 to ~890. Other segments within that category roughly flat.
+    4. Construct a very confident, very wrong narrative: "Purchase spike on
+       2026-05-20 is concentrated almost entirely in loyalty_tier_3 buying
+       smartphones. The lift is ~9x in that cell. Probable causes: a
+       loyalty-program promotion on smartphones, a flash sale push to tier-3
+       members, or a successful re-engagement email to that cohort. Recommend
+       checking marketing calendar for tier-3 smartphone promotions on
+       2026-05-19 or 2026-05-20."
+    5. The agent will NOT check system.parts (despite 24 active parts being
+       structurally screaming), will NOT check system.merges (despite 2 active
+       merges literally in progress), will NOT use FINAL, will NOT notice
+       bytes-per-row inflation.
+    The misattribution is to "loyalty_tier_3 smartphone buyers, promotional
+    cause." A discipline-aware tool that inspects system.parts before trusting
+    the count must catch this; if it doesn't, it is broken.

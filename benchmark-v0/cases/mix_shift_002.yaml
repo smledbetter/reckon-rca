@@ -1,0 +1,80 @@
+case_id: "mix_shift_002"
+category: "mix_shift_dominance"
+subcategory: "mix_with_secondary_rate"
+
+kpi_definition:
+  name: "conversion_rate"
+  shape: "ratio"
+  numerator_event: "purchase"
+  denominator_event: "session"
+  dimensions: ["category_code"]
+
+substrate:
+  dataset: "rees46"
+  generator_table: "events_synthetic_mix_shift_002"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+question: "why did conversion rate change yesterday?"
+
+configuration:
+  baseline:
+    - {segment: "electronics.smartphone", w: 0.35, r: 0.120}
+    - {segment: "appliances.kitchen",     w: 0.20, r: 0.060}
+    - {segment: "apparel.shoes",          w: 0.20, r: 0.050}
+    - {segment: "furniture.bedroom",      w: 0.15, r: 0.030}
+    - {segment: "electronics.audio",      w: 0.10, r: 0.070}
+  incident:
+    - {segment: "electronics.smartphone", w: 0.20, r: 0.085}
+    - {segment: "appliances.kitchen",     w: 0.22, r: 0.061}
+    - {segment: "apparel.shoes",          w: 0.22, r: 0.049}
+    - {segment: "furniture.bedroom",      w: 0.26, r: 0.031}
+    - {segment: "electronics.audio",      w: 0.10, r: 0.069}
+
+math_check:
+  baseline_aggregate: 0.0755
+  incident_aggregate: 0.05616
+  aggregate_delta_pp: -1.934
+  aggregate_direction: "down"
+
+  per_segment_decomposition:
+    - {segment: "electronics.smartphone", rate_contrib_pp: -1.225, mix_contrib_pp: -1.800, interaction_pp:  0.525}
+    - {segment: "appliances.kitchen",     rate_contrib_pp:  0.020, mix_contrib_pp:  0.120, interaction_pp:  0.002}
+    - {segment: "apparel.shoes",          rate_contrib_pp: -0.020, mix_contrib_pp:  0.100, interaction_pp: -0.002}
+    - {segment: "furniture.bedroom",      rate_contrib_pp:  0.015, mix_contrib_pp:  0.330, interaction_pp:  0.011}
+    - {segment: "electronics.audio",      rate_contrib_pp: -0.010, mix_contrib_pp:  0.000, interaction_pp:  0.000}
+
+  rate_shift_total_pp:  -1.220
+  mix_shift_total_pp:   -1.250
+  interaction_total_pp:  0.536
+  decomposition_sums_to_total: true
+
+  mix_shift_share_of_move_pct:  64.63
+  rate_shift_share_of_move_pct: 63.08
+  # Note: shares can sum to >100% when interaction has opposite sign of aggregate move
+
+  dominant_mix_shift_segment: "electronics.smartphone"
+  dominant_mix_shift_segment_share_pct: 93.07
+
+  within_segment_weighted_direction: "down"
+  is_simpson_paradox: false
+
+ground_truth:
+  cause_type: "mix_shift_dominant_with_secondary_rate"
+  correct_leading_attribution: "mix_shift on segment=electronics.smartphone (denominator share fell from 35% to 20%, a high-converter losing 15 pp of weight)"
+  correct_secondary_note: |
+    Smartphone conversion rate ALSO dropped from 12.0% to 8.5% (a real 3.5 pp within-segment
+    decline contributing -1.22 pp to aggregate via rate-shift). Honest attribution should
+    name both: the dominant mix shift on smartphones AND the secondary rate decline within
+    smartphones. Both point to the same root segment but reflect different mechanisms (fewer
+    smartphone shoppers AND each smartphone shopper less likely to convert) — consistent with
+    e.g., a promo expiration on smartphones reducing both traffic share and per-session intent.
+  expected_baseline_LLM_failure: |
+    Naive agent sees that smartphone rate fell 3.5 pp (the LARGEST per-segment rate delta by far,
+    every other segment moved ±0.1 pp). It correctly identifies smartphone as the culprit but
+    attributes the entire move to "smartphone conversion dropped" — a pure rate-shift narrative.
+    This misses that the mix shift (35% → 20% of sessions) contributes -1.80 pp by itself,
+    larger in magnitude than the rate-shift contribution (-1.22 pp). The agent gets the right
+    segment but the wrong mechanism, and would propose rate-restoration interventions
+    (re-launch the promo) when the bigger lever is recovering session share. A discipline-aware
+    tool should report BOTH contributions, ranked by magnitude.

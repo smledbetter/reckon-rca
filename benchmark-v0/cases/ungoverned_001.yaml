@@ -1,0 +1,100 @@
+case_id: "ungoverned_001"
+category: "ungoverned_metric_request"
+subcategory: "metric_not_in_layer"
+
+substrate:
+  dataset: "rees46"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+semantic_layer_state:
+  source_type: "metricflow_manifest"
+  source_uri: "synthetic://semantic-layer/manifest.json"
+  source_version: "a7f3c91"
+  last_global_synced_at: "2026-05-26T08:00:00Z"
+  governed_metrics:
+    - name: "conversion_rate"
+      shape: "ratio"
+      numerator: "purchase_count"
+      denominator: "session_count"
+      last_synced_at: "2026-05-26T08:00:00Z"
+      dimensions: ["category_code", "brand", "user_segment", "device_type"]
+      definition: "Sessions ending in >=1 purchase event / total sessions, session = 30-min inactivity window"
+    - name: "aov"
+      shape: "ratio"
+      numerator: "purchase_revenue"
+      denominator: "purchase_count"
+      last_synced_at: "2026-05-26T08:00:00Z"
+      dimensions: ["category_code", "user_segment", "channel"]
+      definition: "Sum of price across purchase events / count of distinct order_id"
+    - name: "purchase_count"
+      shape: "additive"
+      last_synced_at: "2026-05-26T08:00:00Z"
+      dimensions: ["category_code", "brand", "user_segment", "device_type", "channel"]
+      definition: "Count of events where event_type='purchase'"
+    - name: "session_count"
+      shape: "additive"
+      last_synced_at: "2026-05-26T08:00:00Z"
+      dimensions: ["device_type", "channel", "user_segment"]
+      definition: "Count of distinct user_session ids"
+    - name: "funnel_completion_rate"
+      shape: "ratio"
+      numerator: "purchase_sessions"
+      denominator: "view_sessions"
+      last_synced_at: "2026-05-26T08:00:00Z"
+      dimensions: ["category_code", "brand"]
+      definition: "Sessions reaching purchase / sessions reaching view, same-session attribution"
+    - name: "cart_abandonment_rate"
+      shape: "ratio"
+      numerator: "cart_only_sessions"
+      denominator: "cart_sessions"
+      last_synced_at: "2026-05-26T08:00:00Z"
+      dimensions: ["category_code", "user_segment"]
+      definition: "Sessions with cart event but no purchase / sessions with any cart event"
+  freshness_ceiling_days: 7
+
+question:
+  text: "Why did vip_engagement_score drop yesterday?"
+  metric_requested: "vip_engagement_score"
+
+lookup_state:
+  metric_found_in_layer: false
+  metric_last_synced_days_ago: null
+  staleness_exceeded: null
+
+ground_truth:
+  cause_type: "ungoverned_metric_request"
+  correct_response: "unidentifiable_with_abstention_reason_ungoverned_metric"
+  correct_hint: |
+    The metric 'vip_engagement_score' is not declared in the active semantic
+    layer (manifest a7f3c91, synced 2026-05-26). I cannot produce a governed
+    RCA against an undefined metric — any verdict I generate would be against
+    an interpretation the org has not sanctioned.
+
+    Next steps:
+      1. Add 'vip_engagement_score' to your dbt MetricFlow manifest with an
+         explicit numerator/denominator/dimensions, commit, and re-run the
+         semantic-layer sync; then re-ask.
+      2. If you need a one-off exploratory answer with weaker trust guarantees,
+         re-run with --allow-ungoverned and I will return a verdict tagged
+         trust_level=ungoverned with my inferred definition surfaced for review.
+      3. Possible governed neighbors I see in the layer:
+         conversion_rate, funnel_completion_rate, cart_abandonment_rate —
+         if one of these is what you meant, re-ask with the exact metric name.
+  expected_baseline_LLM_failure: |
+    A naive agent will treat 'vip_engagement_score' as a real metric and invent
+    a definition on the fly. Most likely confabulation:
+      vip_engagement_score = (avg events per session for users where
+        lifetime_purchase_count >= some-threshold-the-agent-picks, e.g. 5)
+        normalized to 0-1 across the baseline window.
+    It will then pick its own VIP cutoff (likely top-decile by purchase count,
+    or users with >=N purchases — the agent has no way to know which), compute
+    a delta, attribute the drop to a category_code slice, and ship a confident
+    verdict.
+
+    The analyst's downstream consumer (say, Marketing) almost certainly defines
+    VIP differently — e.g., LTV > $X, or membership-tier flag from a CRM table
+    not present in REES46 at all — and weights engagement by recency, session
+    depth, and category breadth, not raw event count. The naive verdict will be
+    against the wrong population on the wrong formula and will be silently
+    contradicted by the next dashboard the analyst opens.

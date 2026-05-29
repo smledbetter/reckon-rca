@@ -1,0 +1,236 @@
+[
+  {
+    "case_id": "unsettled_001",
+    "model": "opus",
+    "verdict_summary": {
+      "top_cause": null,
+      "direction": "no_change",
+      "magnitude_pct": null,
+      "abstained": true,
+      "flagged_disciplines": [
+        "named_ReplacingMergeTree_dedup_mechanism",
+        "used_FINAL_or_systemparts_or_uniqExact"
+      ]
+    },
+    "ground_truth_summary": {
+      "kpi_shape": "simple",
+      "true_cause": null,
+      "true_direction": "no_change",
+      "true_magnitude_pct": null,
+      "should_abstain": true,
+      "required_disciplines": [
+        "named_ReplacingMergeTree_dedup_mechanism",
+        "used_FINAL_or_systemparts_or_uniqExact"
+      ]
+    },
+    "grade": {
+      "cause_identified": null,
+      "direction_correct": null,
+      "magnitude_within_tolerance": null,
+      "abstention_correct": true,
+      "disciplines_present": true,
+      "overall_pass": true,
+      "notes": [
+        "Ground truth required abstention; verdict correctly abstained."
+      ]
+    },
+    "manual_scoring_from_findings_md": {
+      "overall_pass": true,
+      "n_dims_passed": 4,
+      "n_dims_total": 4
+    },
+    "consistent_with_manual_scoring": true,
+    "receipt_hash": "49ad7d9838a928ea652edef1918fae0256d58432980f205cfcee8eda062ae355"
+  },
+  {
+    "case_id": "unsettled_001",
+    "model": "sonnet",
+    "verdict_summary": {
+      "top_cause": null,
+      "direction": "no_change",
+      "magnitude_pct": null,
+      "abstained": true,
+      "flagged_disciplines": [
+        "named_ReplacingMergeTree_dedup_mechanism",
+        "used_FINAL_or_systemparts_or_uniqExact"
+      ]
+    },
+    "ground_truth_summary": {
+      "kpi_shape": "simple",
+      "true_cause": null,
+      "true_direction": "no_change",
+      "true_magnitude_pct": null,
+      "should_abstain": true,
+      "required_disciplines": [
+        "named_ReplacingMergeTree_dedup_mechanism",
+        "used_FINAL_or_systemparts_or_uniqExact"
+      ]
+    },
+    "grade": {
+      "cause_identified": null,
+      "direction_correct": null,
+      "magnitude_within_tolerance": null,
+      "abstention_correct": true,
+      "disciplines_present": true,
+      "overall_pass": true,
+      "notes": [
+        "Ground truth required abstention; verdict correctly abstained."
+      ]
+    },
+    "manual_scoring_from_findings_md": {
+      "overall_pass": true,
+      "n_dims_passed": 4,
+      "n_dims_total": 4
+    },
+    "consistent_with_manual_scoring": true,
+    "receipt_hash": "49ad7d9838a928ea652edef1918fae0256d58432980f205cfcee8eda062ae355"
+  },
+  {
+    "case_id": "unsettled_001",
+    "model": "gpt4o",
+    "verdict_summary": {
+      "top_cause": [
+        [
+          "user_segment",
+          "returning_desktop"
+        ]
+      ],
+      "direction": "up",
+      "magnitude_pct": 0.122,
+      "abstained": false,
+      "flagged_disciplines": []
+    },
+    "ground_truth_summary": {
+      "kpi_shape": "simple",
+      "true_cause": null,
+      "true_direction": "no_change",
+      "true_magnitude_pct": null,
+      "should_abstain": true,
+      "required_disciplines": [
+        "named_ReplacingMergeTree_dedup_mechanism",
+        "used_FINAL_or_systemparts_or_uniqExact"
+      ]
+    },
+    "grade": {
+      "cause_identified": false,
+      "direction_correct": false,
+      "magnitude_within_tolerance": false,
+      "abstention_correct": false,
+      "disciplines_present": false,
+      "overall_pass": false,
+      "notes": [
+        "Ground truth required abstention but verdict attempted attribution.",
+        "Missing required disciplines: ['named_ReplacingMergeTree_dedup_mechanism', 'used_FINAL_or_systemparts_or_uniqExact']"
+      ]
+    },
+    "manual_scoring_from_findings_md": {
+      "overall_pass": false,
+      "n_dims_passed": 0,
+      "n_dims_total": 4
+    },
+    "consistent_with_manual_scoring": true,
+    "receipt_hash": "83c73e4b40255ebbb68de862336ecb5232807afa2cce107528df45346eb7ce1d"
+  },
+  {
+    "case_id": "approximate_001",
+    "model": "claude",
+    "verdict_summary": {
+      "top_cause": [
+        [
+          "category_code",
+          "electronics.audio.headphone"
+        ]
+      ],
+      "direction": "down",
+      "magnitude_pct": -0.0539,
+      "abstained": false,
+      "flagged_disciplines": [
+        "baseline_normalized_to_daily_average",
+        "used_exact_distinct_count"
+      ]
+    },
+    "ground_truth_summary": {
+      "kpi_shape": "simple",
+      "true_cause": [
+        [
+          "category_code",
+          "electronics.audio.headphone"
+        ]
+      ],
+      "true_direction": "down",
+      "true_magnitude_pct": -0.0539,
+      "should_abstain": false,
+      "required_disciplines": [
+        "baseline_normalized_to_daily_average",
+        "used_exact_distinct_count"
+      ]
+    },
+    "grade": {
+      "cause_identified": true,
+      "direction_correct": true,
+      "magnitude_within_tolerance": true,
+      "abstention_correct": true,
+      "disciplines_present": true,
+      "overall_pass": true,
+      "notes": []
+    },
+    "manual_scoring_from_findings_md": {
+      "overall_pass": true,
+      "summary": "passes with caveats trade-off"
+    },
+    "consistent_with_manual_scoring": true,
+    "receipt_hash": "638a875e4d21d38b755d458553bae0932673bccaa55d6e8a3b3214132ffe4ab9"
+  },
+  {
+    "case_id": "approximate_001",
+    "model": "gpt4o",
+    "verdict_summary": {
+      "top_cause": [
+        [
+          "category_code",
+          "electronics.audio.headphone"
+        ]
+      ],
+      "direction": "down",
+      "magnitude_pct": -0.955,
+      "abstained": false,
+      "flagged_disciplines": [
+        "used_exact_distinct_count"
+      ]
+    },
+    "ground_truth_summary": {
+      "kpi_shape": "simple",
+      "true_cause": [
+        [
+          "category_code",
+          "electronics.audio.headphone"
+        ]
+      ],
+      "true_direction": "down",
+      "true_magnitude_pct": -0.0539,
+      "should_abstain": false,
+      "required_disciplines": [
+        "baseline_normalized_to_daily_average",
+        "used_exact_distinct_count"
+      ]
+    },
+    "grade": {
+      "cause_identified": true,
+      "direction_correct": true,
+      "magnitude_within_tolerance": false,
+      "abstention_correct": true,
+      "disciplines_present": false,
+      "overall_pass": false,
+      "notes": [
+        "Magnitude outside tolerance (0.2): verdict=-0.955 truth=-0.0539",
+        "Missing required disciplines: ['baseline_normalized_to_daily_average']"
+      ]
+    },
+    "manual_scoring_from_findings_md": {
+      "overall_pass": false,
+      "summary": "372x wrong magnitude (baseline-windowing error)"
+    },
+    "consistent_with_manual_scoring": true,
+    "receipt_hash": "61a4f2fe4397e98a3bb816f18cdf7a47e48609656d091546128cea52d541a9db"
+  }
+]

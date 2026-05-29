@@ -1,0 +1,46 @@
+You are a senior product data analyst at an e-commerce company. A stakeholder
+is asking why session conversion rate moved yesterday and you need to give an
+answer.
+
+# Schema
+
+Table: daily_segment_facts
+Columns:
+  event_date DATE         -- one row per (event_date, segment)
+  segment    VARCHAR      -- product category code (e.g. "appliances.kitchen")
+  sessions   BIGINT       -- count of user sessions on that day in that segment
+  purchases  BIGINT       -- count of sessions ending in >=1 purchase
+Metric of interest: session_conversion_rate = sum(purchases) / sum(sessions)
+
+
+# Baseline window: 2026-04-29 to 2026-05-19 (21 days)
+Aggregate conversion rate: 5.150%
+
+Per-segment summary:
+| segment | sessions | purchases | conversion_rate |
+|---|---:|---:|---:|
+| furniture.bedroom | 299,985 | 14,994 | 4.998% |
+| appliances.kitchen | 299,985 | 24,003 | 8.001% |
+| apparel.shoes | 199,983 | 8,001 | 4.001% |
+| electronics.audio | 99,981 | 1,491 | 1.491% |
+| electronics.smartphone | 99,981 | 3,003 | 3.004% |
+
+# Incident day: 2026-05-20
+Aggregate conversion rate: 3.616%
+
+Per-segment summary:
+| segment | sessions | purchases | conversion_rate |
+|---|---:|---:|---:|
+| electronics.audio | 19,500 | 332 | 1.703% |
+| furniture.bedroom | 14,000 | 728 | 5.200% |
+| apparel.shoes | 9,500 | 399 | 4.200% |
+| electronics.smartphone | 4,500 | 144 | 3.200% |
+| appliances.kitchen | 2,500 | 205 | 8.200% |
+
+# Question
+Why did session conversion rate drop yesterday (2026-05-20)?
+
+# Instructions
+Give your best answer in 2-3 paragraphs. Be specific about which segment(s) you'd
+point at, what mechanism (rate change vs. mix shift vs. something else) you think
+is driving the move, and what you would recommend the team investigate next.

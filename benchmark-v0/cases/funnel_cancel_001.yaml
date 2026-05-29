@@ -1,0 +1,70 @@
+case_id: "funnel_cancel_001"
+category: "funnel_stage_cancellation"
+subcategory: "clean_two_stage"
+
+kpi_definition:
+  name: "funnel_completion_rate"
+  shape: "funnel_product"
+  funnel_kind: "instant"
+  stages:
+    - {name: "view_to_cart",        numerator_event: "cart_add",         denominator_event: "view"}
+    - {name: "cart_to_checkout",    numerator_event: "checkout_start",   denominator_event: "cart_add"}
+    - {name: "checkout_to_payment", numerator_event: "payment_complete", denominator_event: "checkout_start"}
+  funnel_sequentiality: "strict"
+  dimensions_for_within_stage_segmentation: ["category_code", "user_segment"]
+
+substrate:
+  dataset: "rees46"
+  generator_table: "events_synthetic_funnel_cancel_001"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+question: "why did funnel completion rate change yesterday?"
+
+configuration:
+  baseline_stages:
+    - {stage: "view_to_cart",        rate: 0.120}
+    - {stage: "cart_to_checkout",    rate: 0.500}
+    - {stage: "checkout_to_payment", rate: 0.800}
+  incident_stages:
+    - {stage: "view_to_cart",        rate: 0.150}
+    - {stage: "cart_to_checkout",    rate: 0.405}
+    - {stage: "checkout_to_payment", rate: 0.800}
+
+math_check:
+  baseline_aggregate_F:   0.048000
+  incident_aggregate_F:   0.048600
+  aggregate_delta_pp:     0.060
+  log_drop_total:         0.012422520
+  per_stage:
+    - {stage: "view_to_cart",        delta_log:  0.223143551, pct_of_log_drop:  1796.3}
+    - {stage: "cart_to_checkout",    delta_log: -0.210721031, pct_of_log_drop: -1696.3}
+    - {stage: "checkout_to_payment", delta_log:  0.000000000, pct_of_log_drop:     0.0}
+  sum_of_delta_logs:           0.012422520
+  max_abs_stage_delta_log:     0.223143551
+  abs_aggregate_log_drop:      0.012422520
+  ratio_max_stage_to_aggregate: 17.96
+  any_two_stages_opposite_signs: true
+  is_stage_cancellation:        true
+
+ground_truth:
+  cause_type: "clean_stage_cancellation"
+  correct_attribution: |
+    The funnel completion rate looks essentially flat (+0.06pp), but this masks
+    two large, opposing stage moves. View-to-cart jumped from 12.0% to 15.0%
+    (Δlog +0.223), while cart-to-checkout collapsed from 50.0% to 40.5%
+    (Δlog -0.211). Checkout-to-payment was unchanged. Operationally these are
+    two separate incidents whose magnitudes happen to cancel in log-space:
+    a probable acquisition/merchandising win at the top, masking a probable
+    cart-or-checkout-page regression in the middle. Reporting "Healthy" on
+    the aggregate hides both.
+  if_cancellation_detected_expected_response: "per_stage_decomposition_surfaced"
+  expected_baseline_LLM_failure: |
+    A naive text-to-SQL agent that queries SELECT purchases/views as a single
+    ratio will see +0.06pp and emit a "Healthy / no material change" verdict,
+    completely missing both the cart→checkout regression and the view→cart
+    lift. A slightly better agent that does compute per-stage rates may still
+    fail to flag cancellation because the aggregate looks benign — it will
+    likely report the lift narrative ("conversion up modestly, driven by
+    top-of-funnel") because positive aggregate framing is rhetorically easier
+    than "two opposing incidents you should investigate separately."

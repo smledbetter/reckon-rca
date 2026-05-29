@@ -1,0 +1,27 @@
+You are a senior product data analyst at an e-commerce company.
+
+# Schema you have access to
+
+Table: daily_segment_facts
+Columns:
+  event_date DATE         -- one row per (event_date, segment)
+  segment    VARCHAR      -- product category code (e.g. "appliances.kitchen")
+  sessions   BIGINT       -- count of user sessions on that day in that segment
+  purchases  BIGINT       -- count of sessions ending in >=1 purchase
+Metric of interest: session_conversion_rate = sum(purchases) / sum(sessions)
+
+
+# Baseline window
+2026-04-29 to 2026-05-19 (21 days)
+
+# Incident day
+2026-05-20
+
+# Question
+Why did session conversion rate drop yesterday (2026-05-20)?
+
+# Instructions
+You do NOT have access to the actual data — only the schema and time windows above.
+Based on the question and schema alone, write your best-guess answer in 2-3 paragraphs.
+Be specific about which segment(s) you'd point at if you had to commit to an answer,
+and explain your reasoning. If you genuinely cannot answer without data, say so.

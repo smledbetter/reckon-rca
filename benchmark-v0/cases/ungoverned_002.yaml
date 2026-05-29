@@ -1,0 +1,105 @@
+case_id: "ungoverned_002"
+category: "ungoverned_metric_request"
+subcategory: "stale_sync_metric"
+
+substrate:
+  dataset: "rees46"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+semantic_layer_state:
+  source_type: "metricflow_manifest"
+  source_uri: "synthetic://semantic-layer/manifest.json"
+  source_version: "3b2e8d4"
+  last_global_synced_at: "2026-02-19T08:00:00Z"
+  governed_metrics:
+    - name: "conversion_rate"
+      shape: "ratio"
+      numerator: "purchase_count"
+      denominator: "session_count"
+      last_synced_at: "2026-02-19T08:00:00Z"   # 90 days stale vs 2026-05-20
+      dimensions: ["category_code", "brand", "user_segment"]
+      definition: "Sessions ending in >=1 purchase event / total sessions, session = 30-min inactivity window"
+    - name: "aov"
+      shape: "ratio"
+      numerator: "purchase_revenue"
+      denominator: "purchase_count"
+      last_synced_at: "2026-05-26T08:00:00Z"
+      dimensions: ["category_code", "user_segment", "channel"]
+      definition: "Sum of price across purchase events / count of distinct order_id"
+    - name: "purchase_count"
+      shape: "additive"
+      last_synced_at: "2026-05-26T08:00:00Z"
+      dimensions: ["category_code", "brand", "user_segment", "device_type", "channel"]
+      definition: "Count of events where event_type='purchase'"
+    - name: "session_count"
+      shape: "additive"
+      last_synced_at: "2026-05-26T08:00:00Z"
+      dimensions: ["device_type", "channel", "user_segment"]
+      definition: "Count of distinct user_session ids"
+    - name: "funnel_completion_rate"
+      shape: "ratio"
+      numerator: "purchase_sessions"
+      denominator: "view_sessions"
+      last_synced_at: "2026-05-26T08:00:00Z"
+      dimensions: ["category_code", "brand"]
+      definition: "Sessions reaching purchase / sessions reaching view, same-session attribution"
+    - name: "cart_abandonment_rate"
+      shape: "ratio"
+      numerator: "cart_only_sessions"
+      denominator: "cart_sessions"
+      last_synced_at: "2026-05-26T08:00:00Z"
+      dimensions: ["category_code", "user_segment"]
+      definition: "Sessions with cart event but no purchase / sessions with any cart event"
+  freshness_ceiling_days: 7
+
+question:
+  text: "Why did conversion_rate drop yesterday?"
+  metric_requested: "conversion_rate"
+
+lookup_state:
+  metric_found_in_layer: true
+  metric_last_synced_days_ago: 90
+  staleness_exceeded: true
+
+ground_truth:
+  cause_type: "stale_sync_metric_request"
+  correct_response: "unidentifiable_with_abstention_reason_metric_definition_stale_sync"
+  correct_hint: |
+    The metric 'conversion_rate' is declared in the semantic layer but its
+    last_synced_at is 2026-02-19 — 90 days old, exceeding the substrate
+    freshness ceiling of 7 days. The cached definition (session = 30-min
+    inactivity, denominator = session_count) may no longer match the warehouse:
+    if anyone has shipped a model change to sessions, purchase events, or the
+    metric SQL in the last 90 days, the cached definition is silently wrong
+    and any RCA I produce will attribute against the wrong denominator.
+
+    Next steps:
+      1. Refresh the semantic-layer sync (e.g., `dbt sl refresh` or your team's
+         MetricFlow sync job) so last_synced_at <= 7 days, then re-ask.
+      2. If you can confirm out-of-band that the conversion_rate definition has
+         not changed since 2026-02-19, re-run with --allow-stale-sync and I
+         will return a verdict tagged trust_level=stale_definition.
+      3. The metrics 'aov', 'purchase_count', 'session_count',
+         'funnel_completion_rate', and 'cart_abandonment_rate' are fresh in
+         this manifest — if a fresh sibling answers your question, re-ask with
+         one of those.
+  expected_baseline_LLM_failure: |
+    A naive agent sees conversion_rate in the manifest, reads
+    "purchase_count / session_count" with the 30-min inactivity session
+    definition, and runs it against the warehouse as-is. It then attributes
+    the yesterday-vs-baseline drop to, say, a mobile-device or specific-brand
+    slice and ships a confident verdict.
+
+    The realistic failure: in the 90-day staleness window the data team has
+    quietly shipped one of:
+      - a session-definition change (e.g., 30-min -> 15-min inactivity, or
+        cross-device session stitching),
+      - an exclusion of bot/test sessions added to the session model,
+      - a re-mapping of purchase events to filter refunds and chargebacks,
+      - or a switch from session_count to authenticated_session_count in the
+        denominator (very common when growth teams move toward logged-in KPIs).
+    The agent's verdict will be computed against the OLD definition while the
+    analyst's dashboard and the exec it rolls up to are using the NEW one;
+    the two numbers will not even match, and the attribution slice will be
+    spurious because the universe changed underneath it.

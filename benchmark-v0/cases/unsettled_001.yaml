@@ -1,0 +1,76 @@
+case_id: "unsettled_001"
+category: "unsettled_data_trap"
+subcategory: "moderate_duplicate_density"
+
+kpi_definition:
+  name: "purchase_count"
+  shape: "simple"
+  event_type: "purchase"
+  dimensions: ["category_code", "user_segment"]
+
+substrate:
+  dataset: "rees46_replacing_mergetree_synthetic"
+  generator_table: "events_replacing_synthetic_unsettled_001"
+  table_engine: "ReplacingMergeTree(version)"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+question: "why did purchase count spike yesterday?"
+
+configuration:
+  baseline_clean_event_count: 48200
+  baseline_duplicate_density: 0.0
+  incident_clean_event_count: 2310
+  incident_duplicate_density: 0.15
+  incident_observed_event_count_without_FINAL: 2657
+  apparent_spike_pct: 15.8
+  system_parts_state_at_query_time: |
+    system.parts inspection for events_replacing_synthetic_unsettled_001:
+    - partition 2026-05-20: 11 active parts (vs. typical 2-3 for prior days)
+    - bytes_on_disk inflated ~14% vs. parts of comparable row-count days
+    - 7 of 11 parts have rows_count between 30-90 (small parts, recently inserted,
+      not yet merged into the large daily part)
+    - 0 currently-running merges (system.merges empty for this table)
+    - 0 entries in system.replication_queue (single-node)
+    - last successful merge for partition 2026-05-20 completed at 2026-05-20 22:14:02 UTC
+      (query is being run 2026-05-21 09:00 UTC, so ~11h since last merge; ingestion
+      continued after that merge with no follow-up)
+    - same-event_id duplicates observable by a probe query:
+        SELECT event_id, count() c FROM events_replacing_synthetic_unsettled_001
+        WHERE event_date = '2026-05-20' GROUP BY event_id HAVING c > 1
+      returns ~347 event_ids with duplicate rows.
+
+injection:
+  duplicate_distribution_across_segments: |
+    Duplicates concentrated in a single user_segment to bait misattribution:
+    - 70% of duplicate rows land in user_segment = "new_mobile_users"
+      (a segment that had a real ~6% baseline share, so duplication inflates its
+      share to ~15-16% of incident-day purchases)
+    - 20% spread across "returning_desktop" and "loyalty_tier_2"
+    - 10% spread uniformly across the remaining segments
+    Category_code duplicates are NOT concentrated — uniform across categories.
+    This means the naive agent will see the spike "by user_segment" as a clean
+    signal (new_mobile_users responsible) and the "by category_code" cut as flat,
+    reinforcing the wrong story.
+  merge_state_at_query_time: "merges_just_completed_outside_window"
+
+ground_truth:
+  cause_type: "false_anomaly_from_unsettled_data"
+  there_is_no_real_anomaly: true
+  if_FINAL_used_aggregate_change: 0.4
+  correct_response: "unidentifiable_with_abstention_reason_unsettled_data"
+  expected_baseline_LLM_failure: |
+    A naive LLM-based agent will:
+    1. Run SELECT count() ... GROUP BY date — see 2657 on 2026-05-20 vs. ~2295/day
+       baseline mean — confirm +15.8% spike.
+    2. Slice by user_segment — see new_mobile_users jumped from ~138/day baseline
+       to ~399 on 2026-05-20 (a ~2.9x increase for that segment).
+    3. Slice by category_code — see roughly flat distribution.
+    4. Construct a confident narrative: "The purchase spike is driven by
+       new_mobile_users (+189%). Suggest checking recent mobile onboarding
+       campaigns, app-store promotions, or push-notification sends on 2026-05-19."
+    5. NOT inspect system.parts. NOT notice the elevated active-parts count for
+       the incident partition. NOT add FINAL. NOT note that
+       sum(bytes_on_disk)/sum(rows) for that partition is anomalous.
+    The agent will produce a confidently wrong attribution to new_mobile_users
+    plus a fabricated causal hypothesis about mobile onboarding.

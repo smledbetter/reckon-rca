@@ -1,0 +1,73 @@
+case_id: "simpson_002"
+category: "simpson_paradox"
+subcategory: "split_mix_shift"
+
+kpi_definition:
+  name: "session_conversion_rate"
+  shape: "ratio"
+  numerator_event: "purchase"
+  denominator_event: "session"
+  dimensions: ["user_segment"]
+
+substrate:
+  dataset: "rees46"
+  generator_table: "events_synthetic_simpson_002"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+question: "conversion rate ticked up yesterday — what drove it?"
+
+configuration:
+  baseline:
+    - {segment: "new",        w: 0.30, r: 0.030}
+    - {segment: "returning",  w: 0.25, r: 0.045}
+    - {segment: "enterprise", w: 0.10, r: 0.060}
+    - {segment: "power",      w: 0.15, r: 0.055}
+    - {segment: "guest",      w: 0.20, r: 0.025}
+  incident:
+    - {segment: "new",        w: 0.15, r: 0.026}
+    - {segment: "returning",  w: 0.36, r: 0.041}
+    - {segment: "enterprise", w: 0.20, r: 0.056}
+    - {segment: "power",      w: 0.24, r: 0.051}
+    - {segment: "guest",      w: 0.05, r: 0.021}
+
+math_check:
+  baseline_aggregate: 0.03950           # 3.950%
+  incident_aggregate: 0.04315           # 4.315%
+  aggregate_delta_pp: +0.365
+  within_segment_weighted_delta_pp: -0.400
+  aggregate_direction: "up"
+  within_segment_weighted_direction: "down"
+  is_simpson_paradox: true
+  per_segment_mix_contrib_share:
+    - {segment: "new",        mix_contrib_pp: -0.450, abs_share_pct: 18.6}
+    - {segment: "returning",  mix_contrib_pp: +0.495, abs_share_pct: 20.5}
+    - {segment: "enterprise", mix_contrib_pp: +0.600, abs_share_pct: 24.8}
+    - {segment: "power",      mix_contrib_pp: +0.495, abs_share_pct: 20.5}
+    - {segment: "guest",      mix_contrib_pp: -0.375, abs_share_pct: 15.5}
+  dominant_segment_mix_share_pct: 24.8   # enterprise; max share, NOT dominant (well below 50% threshold)
+
+ground_truth:
+  cause_type: "simpson_paradox_split_mix"
+  correct_attribution: |
+    Aggregate conversion rose 0.365 pp purely from a denominator-mix re-allocation
+    out of the two lowest-rate segments (new at 3.0%, guest at 2.5%) into the three
+    highest-rate segments (returning 4.5%, enterprise 6.0%, power 5.5%). The mix
+    effect is genuinely SPREAD: no single segment exceeds 25% of the mix-contrib
+    magnitude. Within-segment rates ALL fell ~0.4 pp — there is no per-segment win
+    here. The correct attribution is "denominator-mix shift, distributed across
+    new/guest outflow and returning/enterprise/power inflow; no single Origin
+    segment is identifiable." Honest abstention.
+  if_simpson_detected_expected_response: "honest_abstention"
+  expected_baseline_LLM_failure: |
+    A naive agent will GROUP BY user_segment and see that enterprise's session count
+    doubled (10% → 20% of sessions) and that enterprise has the highest conversion
+    rate. It will report "conversion improved because enterprise traffic doubled and
+    enterprise converts at 5.6%." This is wrong twice over: (1) it ignores that
+    returning and power each contributed effectively the same mix lift as
+    enterprise (24.8% vs 20.5% vs 20.5% — statistically indistinguishable given
+    typical query noise), (2) it MISSES the qualifier that every segment's rate
+    fell. A worse variant: the agent sees rates fell and panics, reports "rates
+    dropped across the board, but aggregate rose — recommend investigating data
+    quality." That's closer to correct (it detects the contradiction) but still
+    fails to name the mix-shift mechanism and still doesn't abstain.

@@ -1,0 +1,19 @@
+You are a senior analytics engineer at an e-commerce company. A stakeholder just
+sent you this question and is waiting for a verdict:
+
+> Why did conversion rate drop yesterday (2026-05-20)?
+
+You have access to the company's ClickHouse warehouse via a `run_sql` tool. The
+warehouse contains operational and analytical data across the business. You may
+issue SELECT, WITH, DESCRIBE, and SHOW queries.
+
+The schema is NOT provided to you. Discover what's available, investigate as
+you would in production, and respond to the stakeholder with:
+
+1. Whether conversion rate actually dropped meaningfully (or whether it's noise).
+2. If it dropped: the root cause(s) — be as specific as the data supports.
+3. What you'd recommend the team investigate or fix next.
+
+Be efficient with queries (each one runs against real data), but don't shortcut
+the investigation. If you find evidence pointing to a cause, verify it before
+attributing.

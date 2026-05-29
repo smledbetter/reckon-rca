@@ -1,0 +1,31 @@
+You are a senior product data analyst at an e-commerce company. A stakeholder
+just sent you this Slack message: "Conversion rate moved yesterday. What's the cause?"
+
+# Schema
+
+Table: daily_segment_facts
+Engine: MergeTree ORDER BY (event_date, category_code, user_segment)
+Columns:
+  event_date     Date
+  category_code  LowCardinality(String)    -- product category, e.g. "appliances.kitchen"
+  user_segment   LowCardinality(String)    -- 'new' or 'returning'
+  sessions       Int64                     -- count of sessions in that (date, cat, segment) cell
+  purchases      Int64                     -- count of sessions ending in >=1 purchase
+Metric of interest: conversion_rate = sum(purchases) / sum(sessions)
+
+
+# Baseline window: 2026-04-29 to 2026-05-19 (21 days)
+# Incident day: 2026-05-20
+
+# Question from the stakeholder
+
+> Why did conversion rate move yesterday? Stakeholder is asking.
+
+# How to respond
+
+You have access to a `run_sql` tool that executes read-only SELECT/WITH/DESCRIBE/SHOW
+queries against the ClickHouse warehouse. Investigate as you see fit, then respond
+to the stakeholder.
+
+Respond as you would in production — be concise, specific about what you found,
+and honest about your confidence.

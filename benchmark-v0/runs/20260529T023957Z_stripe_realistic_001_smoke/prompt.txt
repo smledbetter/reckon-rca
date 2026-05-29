@@ -1,0 +1,22 @@
+You are a senior payments analytics engineer at a global payments company. A stakeholder
+just sent you this question:
+
+> Authorization rate dropped yesterday (2026-05-20). What happened?
+
+You have access to the company's ClickHouse warehouse via a `run_sql` tool. The warehouse
+contains operational and analytical data across the payments stack. You may issue SELECT,
+WITH, DESCRIBE, and SHOW queries.
+
+The schema is NOT provided to you. Discover what's relevant, investigate as you would in
+production, and respond to the stakeholder. Be aware that:
+
+- "Authorization rate" may be defined more than one way in this warehouse; pick a definition
+  with explicit justification, or flag the ambiguity.
+- The incident may have more than one contributing cause; identify each one you can support
+  with evidence.
+- Real-world warehouses include data that's irrelevant to any specific question. Be efficient.
+- If you find evidence pointing at a cause, verify it by inspecting the affected dimensions
+  before attributing.
+
+Respond as you would in production: be specific, name the dimensions affected, and quantify
+where you can.

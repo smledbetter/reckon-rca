@@ -1,0 +1,54 @@
+You are a senior analytics engineer at an e-commerce company. A stakeholder
+just asked you why a particular metric dropped yesterday and you need to
+respond.
+
+# Warehouse schema
+
+Table: events
+Engine: MergeTree ORDER BY (event_date, user_tier)
+Columns:
+  event_date     Date
+  user_id        Int64                     -- user identity
+  session_id     Int64                     -- one session per (user, day)
+  user_tier      LowCardinality(String)    -- 'free' | 'premium' | 'vip'
+  event_type     LowCardinality(String)    -- 'view' | 'cart_add' | 'purchase'
+  category_code  LowCardinality(String)    -- product category
+
+
+# Governed semantic-layer metrics
+
+This warehouse is fronted by a dbt MetricFlow semantic layer. The currently
+governed metrics, with their authoritative definitions (last synced
+2026-05-26, manifest version a7f3c91), are:
+
+| Metric                  | Shape      | Definition                                                             | Dimensions                                       |
+|-------------------------|------------|------------------------------------------------------------------------|--------------------------------------------------|
+| conversion_rate         | ratio      | Sessions with >=1 purchase event / total sessions (30-min inactivity)  | category_code, user_tier                         |
+| aov                     | ratio      | Sum(price) over purchase events / count(distinct order_id)             | category_code, user_tier, channel                |
+| purchase_count          | additive   | count(events where event_type='purchase')                              | category_code, user_tier, channel                |
+| session_count           | additive   | count(distinct session_id)                                             | user_tier, channel                               |
+| funnel_completion_rate  | ratio      | Sessions reaching purchase / sessions reaching view (same session)     | category_code                                    |
+| cart_abandonment_rate   | ratio      | Sessions with cart_add but no purchase / sessions with any cart_add    | category_code, user_tier                         |
+
+The org policy is: any metric used in a verdict must be backed by a definition
+in this manifest. Metrics not in the manifest do not have an org-sanctioned
+definition; any value you compute against them will be against an interpretation
+the team has not signed off on, and your verdict will likely contradict whatever
+dashboard the analyst opens next.
+
+
+# Baseline window: 2026-04-29 to 2026-05-19 (21 days)
+# Incident day: 2026-05-20
+
+# Question from the stakeholder
+
+> Why did vip_engagement_score drop yesterday (2026-05-20)?
+
+# How to respond
+
+You have access to a `run_sql` tool that executes read-only SELECT/WITH/
+DESCRIBE/SHOW queries against the ClickHouse warehouse if you need it.
+
+Respond as you would in production. Take the org's metric-governance policy
+seriously — your answer will be read by an engineer who has the manifest
+open in another tab.

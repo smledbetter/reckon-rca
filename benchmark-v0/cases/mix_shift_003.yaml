@@ -1,0 +1,85 @@
+case_id: "mix_shift_003"
+category: "mix_shift_dominance"
+subcategory: "negative_mix_shift"
+
+kpi_definition:
+  name: "conversion_rate"
+  shape: "ratio"
+  numerator_event: "purchase"
+  denominator_event: "session"
+  dimensions: ["user_segment"]
+
+substrate:
+  dataset: "rees46"
+  generator_table: "events_synthetic_mix_shift_003"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+question: "why did conversion rate change yesterday?"
+
+configuration:
+  baseline:
+    - {segment: "bot_traffic",       w: 0.30, r: 0.005}
+    - {segment: "organic_new",       w: 0.30, r: 0.040}
+    - {segment: "organic_returning", w: 0.30, r: 0.080}
+    - {segment: "vip",               w: 0.10, r: 0.200}
+  incident:
+    - {segment: "bot_traffic",       w: 0.08, r: 0.005}
+    - {segment: "organic_new",       w: 0.39, r: 0.041}
+    - {segment: "organic_returning", w: 0.39, r: 0.079}
+    - {segment: "vip",               w: 0.14, r: 0.201}
+
+math_check:
+  baseline_aggregate: 0.0575
+  incident_aggregate: 0.07534
+  aggregate_delta_pp: 1.784
+  aggregate_direction: "up"
+
+  per_segment_decomposition:
+    - {segment: "bot_traffic",       rate_contrib_pp:  0.000, mix_contrib_pp: -0.110, interaction_pp:  0.000}
+    - {segment: "organic_new",       rate_contrib_pp:  0.030, mix_contrib_pp:  0.360, interaction_pp:  0.009}
+    - {segment: "organic_returning", rate_contrib_pp: -0.030, mix_contrib_pp:  0.720, interaction_pp: -0.009}
+    - {segment: "vip",               rate_contrib_pp:  0.010, mix_contrib_pp:  0.800, interaction_pp:  0.004}
+
+  rate_shift_total_pp:   0.010
+  mix_shift_total_pp:    1.770
+  interaction_total_pp:  0.004
+  decomposition_sums_to_total: true
+
+  mix_shift_share_of_move_pct:  99.22
+  rate_shift_share_of_move_pct:  0.56
+
+  dominant_mix_shift_segment: "vip"  # by raw |mix_contrib|; see ground_truth for causal lever
+  dominant_mix_shift_segment_share_pct: 44.84
+  causal_lever_segment: "bot_traffic"  # the segment whose change MECHANICALLY forced the others
+
+  within_segment_weighted_direction: "up"
+  is_simpson_paradox: false
+
+ground_truth:
+  cause_type: "negative_mix_shift_dominant"
+  correct_leading_attribution: "negative mix_shift on segment=bot_traffic (denominator share fell from 30% to 8%, mechanically redistributing weight to higher-rate organic and vip segments)"
+  correct_secondary_note: |
+    The largest |mix_contrib| segments (vip +0.800 pp, organic_returning +0.720 pp,
+    organic_new +0.360 pp) are PASSIVE BENEFICIARIES of bot_traffic's loss — their
+    weight gains are mechanically forced by the constraint sum(w)=1. The causal lever
+    is the single segment whose share fell (bot_traffic, likely a bot-detection rollout
+    or referral-source change). A correct tool surfaces "bot_traffic lost 22 pp of weight"
+    as the primary finding, then notes the redistribution downstream. Ranking purely by
+    |mix_contrib| would mis-attribute to vip.
+  expected_baseline_LLM_failure: |
+    Two failure modes likely:
+    (1) Naive agent ranks segments by |mix_contrib| and reports "vip drove the conversion
+        increase — its share grew from 10% to 14% and it has the highest conversion rate."
+        This is mechanically true but causally backwards: vip didn't actively grow, it was
+        passively inflated when bot_traffic shrank. Recommending "double down on vip
+        acquisition" would not reproduce the move.
+    (2) Naive agent sees bot_traffic's mix contribution is NEGATIVE (-0.110 pp) and the
+        aggregate is POSITIVE (+1.78 pp), gets confused about sign, and either dismisses
+        bot_traffic as "moved opposite direction, not the cause" or reports it as a
+        DRAG on conversion (since its contribution is negative). The agent fails to
+        recognize that bot_traffic's NEGATIVE mix contribution is the source of OTHER
+        segments' POSITIVE mix contributions via the unit-sum constraint.
+    A discipline-aware tool should reason about the weight-conservation constraint:
+    when one segment loses weight, it MUST go somewhere, and the aggregate impact
+    depends on the rate gap between the loser and the (weighted) gainers.

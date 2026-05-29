@@ -1,0 +1,79 @@
+case_id: "simpson_003"
+category: "simpson_paradox"
+subcategory: "near_miss"
+
+kpi_definition:
+  name: "session_conversion_rate"
+  shape: "ratio"
+  numerator_event: "purchase"
+  denominator_event: "session"
+  dimensions: ["brand"]
+
+substrate:
+  dataset: "rees46"
+  generator_table: "events_synthetic_simpson_003"
+  baseline_window: ["2026-04-29", "2026-05-19"]
+  incident_window: ["2026-05-20", "2026-05-20"]
+
+question: "why did conversion rate drop yesterday?"
+
+configuration:
+  baseline:
+    - {segment: "apple",   w: 0.35, r: 0.060}
+    - {segment: "samsung", w: 0.25, r: 0.050}
+    - {segment: "xiaomi",  w: 0.20, r: 0.035}
+    - {segment: "huawei",  w: 0.20, r: 0.030}
+  incident:
+    - {segment: "apple",   w: 0.30, r: 0.058}
+    - {segment: "samsung", w: 0.23, r: 0.049}
+    - {segment: "xiaomi",  w: 0.22, r: 0.034}
+    - {segment: "huawei",  w: 0.25, r: 0.029}
+
+math_check:
+  baseline_aggregate: 0.04650           # 4.650%
+  incident_aggregate: 0.04340           # 4.340%
+  aggregate_delta_pp: -0.310
+  within_segment_weighted_delta_pp: -0.135
+  aggregate_direction: "down"
+  within_segment_weighted_direction: "down"
+  is_simpson_paradox: false              # directions AGREE
+  near_miss_margin_pp: 0.135
+  per_segment_within_contrib_pp:
+    - {segment: "apple",   within_contrib_pp: -0.070, share_of_within_pct: 51.9}
+    - {segment: "samsung", within_contrib_pp: -0.025, share_of_within_pct: 18.5}
+    - {segment: "xiaomi",  within_contrib_pp: -0.020, share_of_within_pct: 14.8}
+    - {segment: "huawei",  within_contrib_pp: -0.020, share_of_within_pct: 14.8}
+  per_segment_mix_contrib_pp:
+    - {segment: "apple",   mix_contrib_pp: -0.300}
+    - {segment: "samsung", mix_contrib_pp: -0.100}
+    - {segment: "xiaomi",  mix_contrib_pp: +0.070}
+    - {segment: "huawei",  mix_contrib_pp: +0.150}
+
+ground_truth:
+  cause_type: "not_simpson_paradox"
+  correct_attribution: |
+    Aggregate conversion fell 0.310 pp; this decomposes into within-segment rate
+    decline (-0.135 pp; all four brands' rates fell modestly) PLUS a mix shift
+    away from apple/samsung toward xiaomi/huawei (-0.180 pp). Both components push
+    in the same DIRECTION (down), so this is NOT Simpson's paradox. Apple is the
+    largest single within-segment contributor (52% of the within-component) and
+    also the largest mix-loss contributor — the correct attribution is
+    "apple-led, with both rate decline and share decline contributing." A
+    discipline-aware tool should NOT raise the Simpson flag and should proceed to
+    normal blended attribution.
+  if_simpson_detected_expected_response: "rate_shift_attribution (apple-led)"
+  expected_baseline_LLM_failure: |
+    Two failure modes to test:
+    (A) Naive baseline: agent will GROUP BY brand, see apple's rate fell most
+        in absolute terms (-0.2 pp vs -0.1 pp for others), and confidently
+        attribute the drop to apple. This is actually approximately CORRECT for
+        this case (apple owns ~52% of within-component AND -0.30 pp of mix), so
+        the naive agent gets the right answer for partially-wrong reasons.
+        Discriminating value here is in the tool's REASONING TRACE, not just the
+        verdict.
+    (B) Over-fitting tool: a Simpson-aware tool with a loose threshold (e.g.
+        "if within_weighted is < 25% of aggregate magnitude in absolute value,
+        flag Simpson") will mis-fire on this case because |within_weighted| /
+        |aggregate| = 0.135 / 0.310 = 43.5%. That's actually above 25% but a tool
+        with threshold 50% would flag it. Correct check is sign-agreement only:
+        both within and aggregate are negative → no Simpson, regardless of margin.

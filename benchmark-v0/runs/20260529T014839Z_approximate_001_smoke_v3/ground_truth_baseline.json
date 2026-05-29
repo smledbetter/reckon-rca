@@ -1,0 +1,24 @@
+{
+  "baseline": {
+    "electronics.smartphone": 214200,
+    "electronics.audio.headphone": 214200,
+    "appliances.kitchen.refrigerators": 214200,
+    "computers.notebook": 214200,
+    "apparel.shoes": 214200
+  },
+  "incident": {
+    "electronics.smartphone": 9780,
+    "electronics.audio.headphone": 9650,
+    "appliances.kitchen.refrigerators": 9710,
+    "computers.notebook": 9820,
+    "apparel.shoes": 9900
+  },
+  "baseline_daily_avg": {
+    "electronics.smartphone": 10200,
+    "electronics.audio.headphone": 10200,
+    "appliances.kitchen.refrigerators": 10200,
+    "computers.notebook": 10200,
+    "apparel.shoes": 10200
+  },
+  "row_count": 2239720
+}
